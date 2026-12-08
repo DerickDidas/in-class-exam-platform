@@ -1,0 +1,10 @@
+<?php
+require __DIR__ . '/../backend/exam_logic.php';require_role('STUDENT');header('Content-Type: application/json; charset=utf-8');
+if($_SERVER['REQUEST_METHOD']!=='POST'){http_response_code(405);echo json_encode(['error'=>'Method not allowed']);exit;}
+try{verify_csrf();}catch(Throwable $e){http_response_code(400);echo json_encode(['error'=>'Invalid form token']);exit;}
+$attemptId=filter_var($_POST['attempt_id']??null,FILTER_VALIDATE_INT);$questionId=filter_var($_POST['question_id']??null,FILTER_VALIDATE_INT);$optionId=filter_var($_POST['option_id']??null,FILTER_VALIDATE_INT);
+if(!$attemptId||!$questionId||!$optionId){http_response_code(422);echo json_encode(['error'=>'Invalid answer']);exit;}
+$pdo->beginTransaction();try{$stmt=$pdo->prepare('SELECT * FROM attempts WHERE id=? AND student_id=? FOR UPDATE');$stmt->execute([$attemptId,$_SESSION['user_id']]);$attempt=$stmt->fetch();if(!$attempt){$pdo->rollBack();http_response_code(404);echo json_encode(['error'=>'Attempt not found']);exit;}if($attempt['status']!=='IN_PROGRESS'||now_utc()>new DateTimeImmutable($attempt['deadline_at'],new DateTimeZone('UTC'))){$pdo->rollBack();if($attempt['status']==='IN_PROGRESS')expire_if_due($pdo,$attempt);http_response_code(409);echo json_encode(['error'=>'Attempt is no longer accepting answers']);exit;}
+$stmt=$pdo->prepare('SELECT q.id FROM questions q JOIN answer_options o ON o.question_id=q.id WHERE q.id=? AND q.exam_id=? AND o.id=?');$stmt->execute([$questionId,$attempt['exam_id'],$optionId]);if(!$stmt->fetch()){$pdo->rollBack();http_response_code(422);echo json_encode(['error'=>'Option does not belong to this question']);exit;}
+$stmt=$pdo->prepare('INSERT INTO responses (attempt_id,question_id,option_id,saved_at) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE option_id=VALUES(option_id),saved_at=VALUES(saved_at)');$stmt->execute([$attemptId,$questionId,$optionId,db_datetime(now_utc())]);$pdo->commit();echo json_encode(['saved'=>true]);
+}catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code(500);echo json_encode(['error'=>'Could not save answer']);}

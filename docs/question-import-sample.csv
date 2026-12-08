@@ -1,0 +1,6 @@
+question,option_a,option_b,option_c,option_d,correct_option,points
+Which activity identifies what the software must do?,Requirements analysis,Interface styling,Code deployment,Database backup,A,1
+What is the main purpose of version control?,To draw screen layouts,To track changes to source code,To run automated tests,To design database tables,B,1
+Which test checks a small isolated unit of code?,System testing,Acceptance testing,Unit testing,Usability testing,C,1
+What does UML help a team do?,Compress source files,Measure network speed,Encrypt passwords,Model and communicate software designs,D,1
+In the Waterfall model which phase usually follows requirements analysis?,Design,Maintenance,Deployment,Testing,A,1
