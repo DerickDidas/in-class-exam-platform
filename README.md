@@ -29,6 +29,8 @@ Local PHP/PDO/MySQL prototype based on the request/handler/database flow of the 
    The command prints a one-time random password. Store it securely.
 6. Open `http://localhost/in-class-exam-platform/` and sign in as the administrator.
 
+For a short online class demonstration, see [docs/DEPLOYMENT-FREE-DEMO.md](docs/DEPLOYMENT-FREE-DEMO.md). Use the hosting-specific schema and keep demo data fictional.
+
 Exam dates are entered and displayed in the browser's local timezone, then stored in UTC. The attempt timer uses a server-provided remaining duration and a monotonic browser timer; the server remains authoritative for submission deadlines.
 
 ## Initial product rules implemented

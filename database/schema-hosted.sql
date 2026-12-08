@@ -1,0 +1,99 @@
+-- Shared hosting version: create a database in the hosting control panel first,
+-- select that database in phpMyAdmin, then import this file into it.
+CREATE TABLE IF NOT EXISTS users (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(190) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  auth_version INT UNSIGNED NOT NULL DEFAULT 0,
+  password_reset_required BOOLEAN NOT NULL DEFAULT FALSE,
+  role ENUM('ADMIN','EXAMINER','STUDENT') NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS classrooms (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  code VARCHAR(40) NOT NULL UNIQUE,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS enrollments (
+  classroom_id BIGINT UNSIGNED NOT NULL,
+  student_id BIGINT UNSIGNED NOT NULL,
+  status ENUM('ACTIVE','INACTIVE') NOT NULL DEFAULT 'ACTIVE',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (classroom_id, student_id),
+  CONSTRAINT fk_enrollment_class FOREIGN KEY (classroom_id) REFERENCES classrooms(id) ON DELETE CASCADE,
+  CONSTRAINT fk_enrollment_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS exams (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  examiner_id BIGINT UNSIGNED NOT NULL,
+  classroom_id BIGINT UNSIGNED NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  instructions TEXT NOT NULL,
+  status ENUM('DRAFT','PUBLISHED') NOT NULL DEFAULT 'DRAFT',
+  opens_at DATETIME NOT NULL,
+  closes_at DATETIME NOT NULL,
+  duration_minutes SMALLINT UNSIGNED NOT NULL,
+  released_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_exam_examiner FOREIGN KEY (examiner_id) REFERENCES users(id),
+  CONSTRAINT fk_exam_class FOREIGN KEY (classroom_id) REFERENCES classrooms(id)
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  actor_user_id BIGINT UNSIGNED NULL,
+  subject_user_id BIGINT UNSIGNED NULL,
+  exam_id BIGINT UNSIGNED NULL,
+  action VARCHAR(64) NOT NULL,
+  details VARCHAR(255) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_audit_created (created_at),
+  KEY idx_audit_exam (exam_id),
+  CONSTRAINT fk_audit_actor FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_audit_subject FOREIGN KEY (subject_user_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_audit_exam FOREIGN KEY (exam_id) REFERENCES exams(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS questions (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  exam_id BIGINT UNSIGNED NOT NULL,
+  prompt TEXT NOT NULL,
+  points DECIMAL(7,2) NOT NULL DEFAULT 1.00,
+  position INT UNSIGNED NOT NULL,
+  CONSTRAINT fk_question_exam FOREIGN KEY (exam_id) REFERENCES exams(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS answer_options (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  question_id BIGINT UNSIGNED NOT NULL,
+  option_text TEXT NOT NULL,
+  is_correct BOOLEAN NOT NULL DEFAULT FALSE,
+  position TINYINT UNSIGNED NOT NULL,
+  CONSTRAINT fk_option_question FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS attempts (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  exam_id BIGINT UNSIGNED NOT NULL,
+  student_id BIGINT UNSIGNED NOT NULL,
+  started_at DATETIME NOT NULL,
+  deadline_at DATETIME NOT NULL,
+  status ENUM('IN_PROGRESS','SUBMITTED','EXPIRED') NOT NULL DEFAULT 'IN_PROGRESS',
+  submitted_at DATETIME NULL,
+  score DECIMAL(9,2) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_attempt_exam_student (exam_id, student_id),
+  CONSTRAINT fk_attempt_exam FOREIGN KEY (exam_id) REFERENCES exams(id) ON DELETE CASCADE,
+  CONSTRAINT fk_attempt_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS responses (
+  attempt_id BIGINT UNSIGNED NOT NULL,
+  question_id BIGINT UNSIGNED NOT NULL,
+  option_id BIGINT UNSIGNED NULL,
+  saved_at DATETIME NOT NULL,
+  PRIMARY KEY (attempt_id, question_id),
+  CONSTRAINT fk_response_attempt FOREIGN KEY (attempt_id) REFERENCES attempts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_response_question FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE,
+  CONSTRAINT fk_response_option FOREIGN KEY (option_id) REFERENCES answer_options(id) ON DELETE SET NULL
+);
